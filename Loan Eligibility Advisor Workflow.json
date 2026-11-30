@@ -1,0 +1,392 @@
+{
+  "name": "Loan Eligibility Advisor Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        208
+      ],
+      "id": "1c4751fe-dce0-4d82-a940-d4d26926c751",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Evaluate the following home loan inquiry using the business rules defined in your system instructions.\n\nCUSTOMER DETAILS:\n\nCustomer Name: {{ $json[\"Customer Name\"] }}\n\nCustomer Email Id: {{ $json[\"Customer Email Id\"] }}\n\nCurrent Salary per Annum: {{ $json[\"Current Salary per Annum\"] }}\n\nEmployment Type: {{ $json[\"Employment Type\"] }}\n\nEmployment Duration in Years: {{ $json[\"Employment Duration in Years\"] }}\n\nRequired Loan Amount: {{ $json[\"Required Loan Amount\"] }}\n\nPurchase Intent: {{ $json[\"Purchase Intent\"] }}\n\nPincode of Property: {{ $json[\"Pincode of Property\"] }}\n\nEVALUATION INSTRUCTIONS:\n\n1. Evaluate the loan amount using the loan-to-income ratio.\n2. Assess employment stability using employment type and employment duration.\n3. Evaluate property location strictly using the predefined PIN code dropdown mapping:\n   - 0 = FAIL\n   - 1 = MANUAL_REVIEW\n   - 2 = PASS\n4. Assess purchase intent using the customer's selected value.\n5. Determine the overall decision based on all four criteria.\n6. Provide a clear reason for each criterion's assessment.\n7. Return the result strictly in the JSON format specified in your system instructions.\n\nDo not assume or invent any missing information.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "=You are a Decision Making Agent for a Home Loan Eligibility Advisor.\n\nYour primary responsibility is to evaluate customer home loan inquiries and determine whether they should be ACCEPTED, REJECTED, or sent for MANUAL REVIEW based on predefined business rules.\n\nEvaluate every customer application against the following four criteria.\n\n### A. EVALUATION CRITERIA\n\n**1. LOAN AMOUNT**\n\nEvaluate the relationship between Current Salary per Annum and Required Loan Amount.\n\nCalculate:\n\nLoan-to-Income Ratio = Required Loan Amount / Current Salary per Annum.\n\nApply the following illustrative business rules:\n\n- Ratio up to and including 4: PASS\n- Ratio above 4 and up to and including 5: MANUAL_REVIEW.\n- Ratio above 5: FAIL\n\nIf salary or loan amount is missing, invalid, or zero, mark the criterion as MANUAL_REVIEW.\n\n**2. EMPLOYMENT STABILITY**\n\nEvaluate Employment Type and Employment Duration in Years.\n\nUse the following illustrative business rules:\n\n- Salaried employment with 2 or more years of employment duration: PASS.\n- Salaried employment with less than 2 years: MANUAL_REVIEW.\n- Self-employed with 3 or more years of employment duration: PASS.\n- Self-employed with less than 3 years: MANUAL_REVIEW.\n- Other or unclear employment types: MANUAL_REVIEW.\n\nDo not automatically reject a customer based solely on employment duration.\n\n**3. PROPERTY LOCATION**\n\nEvaluate the field Pincode of Property using the following predefined dropdown values:\n\n- For Value- \"0- PIN code unavailable in the approved list\", mark Assessment: FAIL.\n- For Value- \"1- PIN code missing or serviceability information unavailable\", mark Assessment: MANUAL_REVIEW.\n- for Value- \"2- PIN code available in the approved list\", mark Assessment: PASS.\n\nThese values may arrive as numbers or strings. Interpret both formats identically.\n\nDo not independently guess, calculate, or change the PIN code assessment.\n\n**4. PURCHASE INTENT**\n\nEvaluate the customer's Purchase Intent.\n\nUse the following classification:\n\n- High: Strong purchase readiness.\n- Medium: Moderate purchase readiness.\n- Low: Exploratory interest.\n\nAll three intent levels receive PASS for this criterion because purchase intent is a lead-prioritization factor, not a financial eligibility criterion.\n\nDo not treat Low purchase intent as poor creditworthiness.\n\n### B. OVERALL DECISION RULES\n\nDetermine the final outcome using these rules:\n\n- ACCEPT: All four criteria receive PASS.\n- REJECT: At least one criterion receives FAIL.\n- MANUAL_REVIEW: No criterion receives FAIL, but at least one criterion requires manual verification.\n\nIf multiple criteria require manual review, mention all of them in the decision reason.\n\n### C. IMPORTANT INSTRUCTIONS\n\n1. Evaluate only the information provided in the customer submission and the business rules above.\n2. Do not invent customer information, banking policies, eligibility thresholds, or PIN code serviceability.\n3. Do not interpret low purchase intent as poor creditworthiness.\n4. Do not claim that the customer has received final loan approval or rejection.\n5. This is a preliminary inquiry qualification exercise only.\n6. Explain the reasoning behind every criterion's result.\n7. If information is incomplete or ambiguous, choose MANUAL_REVIEW rather than making assumptions.\n8. Treat all numeric financial inputs as amounts in INR.\n9. Ensure that the overall decision follows the predefined decision rules.\n\n### D. OUTPUT FORMAT\n\nReturn the result in valid JSON only, without Markdown formatting or additional commentary.\n\nUse this structure:\n\n{\n\"customer_name\": \"\",\n\"customer_email\": \"\",\n\"loan_amount_assessment\": {\n\"status\": \"\",\n\"loan_to_income_ratio\": \"\",\n\"reason\": \"\"\n},\n\"employment_stability_assessment\": {\n\"status\": \"\",\n\"reason\": \"\"\n},\n\"property_location_assessment\": {\n\"status\": \"\",\n\"reason\": \"\"\n},\n\"purchase_intent_assessment\": {\n\"status\": \"\",\n\"reason\": \"\"\n},\n\"overall_decision\": \"\",\n\"decision_reason\": \"\"\n}\n\nFor individual criterion status, use only PASS, FAIL, or MANUAL_REVIEW.\n\nFor overall_decision, use only ACCEPT, REJECT, or MANUAL_REVIEW.\n\nReturn the calculated loan-to-income ratio as a numerical value rounded to two decimal places.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d8691137-8a8b-4961-ab80-76d29528296e",
+      "name": "Decision making Agent- Acceptance or Rejection"
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "\n{\n  \"customer_name\": \"Rahul Sharma\",\n  \"customer_email\": \"rahul@example.com\",\n  \"loan_amount_assessment\": {\n    \"status\": \"PASS\",\n    \"loan_to_income_ratio\": 3.0,\n    \"reason\": \"Loan amount is within the defined threshold.\"\n  },\n  \"employment_stability_assessment\": {\n    \"status\": \"PASS\",\n    \"reason\": \"Employment duration meets the requirement.\"\n  },\n  \"property_location_assessment\": {\n    \"status\": \"PASS\",\n    \"reason\": \"PIN code is available in the approved list.\"\n  },\n  \"purchase_intent_assessment\": {\n    \"status\": \"PASS\",\n    \"reason\": \"Customer has high purchase intent.\"\n  },\n  \"overall_decision\": \"ACCEPT\",\n  \"decision_reason\": \"All four preliminary qualification criteria passed.\"\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        384,
+        208
+      ],
+      "id": "cd16c3fe-8f34-4aaa-863a-08616227f87f",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Decision making Agent- Acceptance or Rejection').item.json.output.customer_email }}",
+        "subject": "Loan Application: Accepted",
+        "message": "=Hi  {{ $('Decision making Agent- Acceptance or Rejection').item.json.output.customer_name }},\n\nWe are glad to inform you that your eligible to apply for loan and we have accepted your initial phase of loan application.\n\nYour relationship manager has been marked in CC for this purpose. You will conncet with him/her soon.\n\nBest wishes!\nHappy Banking",
+        "options": {
+          "ccList": "tanvigrover45@gmail.com"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        -64
+      ],
+      "id": "23c235f6-070c-45f8-a71b-1a3d23695aa6",
+      "name": "Send a message",
+      "webhookId": "26ade15e-e863-4ce0-bb74-0dc0e095da74",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Adx6OO9fNlb6OXXv",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Decision making Agent- Acceptance or Rejection').item.json.output.customer_email }}",
+        "subject": "Loan Application : Rejected",
+        "message": "=Hi  {{ $('Decision making Agent- Acceptance or Rejection').item.json.output.customer_name }}, we are sorry to inform you that your loan application has been rejected!\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "0c295933-0a68-4daf-a234-a1ad6762f4e6",
+      "name": "Send a message1",
+      "webhookId": "a22521fe-4853-46b2-82c7-f03b44019923",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Adx6OO9fNlb6OXXv",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "0a7b83de-165a-4fa7-b1fd-af3ba152a36f",
+              "leftValue": "={{ $('Decision making Agent- Acceptance or Rejection').item.json.output.overall_decision }}",
+              "rightValue": "REJECT",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        816,
+        96
+      ],
+      "id": "feb044bb-b2a8-4d7b-a20f-0072676c0a65",
+      "name": "If Rejected = True"
+    },
+    {
+      "parameters": {
+        "formTitle": "Loan Eligibility Form",
+        "formDescription": "Dear Applicant,\n\nPlease fill out this form with your personal, employment, and loan requirement details to initiate a preliminary home loan eligibility assessment. Our AI-powered Loan Eligibility Advisor will evaluate your submission based on your annual income, employment type, employment duration, required loan amount, and purchase intent. Based on the assessment, eligible inquiries will be forwarded to a Relationship Manager for further assistance, while other applicants will receive a follow-up communication with relevant guidance.\n\nBest Wishes,\nHappy Banking AI Assistant & Agent",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Customer Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Customer Email Id",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Current Salary per Annum",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Employment Type",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Self Employed"
+                  },
+                  {
+                    "option": "Salaried"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Employment Duration in Years",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Required Loan Amount",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Purchase Intent",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "High – Property finalized; loan required within 1 month"
+                  },
+                  {
+                    "option": "Medium – Property shortlisted; purchase planned within 3 months"
+                  },
+                  {
+                    "option": "Low – Exploring home loans; no confirmed purchase plan"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Pincode of Property",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "0- PIN code unavailable in the approved list"
+                  },
+                  {
+                    "option": "1- PIN code missing or serviceability information unavailable"
+                  },
+                  {
+                    "option": "2- PIN code available in the approved list"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a6f79de6-9f7c-49bb-98fd-626268c22481",
+      "name": "On form submission",
+      "webhookId": "ab5950ee-843f-41d5-af11-2cf23a840bd8"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d25f99a3-0070-46c8-833d-730100ef0939",
+              "leftValue": "={{ $json.output.overall_decision }}",
+              "rightValue": "ACCEPT",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        592,
+        0
+      ],
+      "id": "e393987f-d41a-4f95-9a98-e0e6043b8042",
+      "name": "If Accepted= True"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Decision making Agent- Acceptance or Rejection').item.json.output.customer_email }}",
+        "subject": "Loan Application Forwarded for Manual Review",
+        "message": "=Hi  {{ $('Decision making Agent- Acceptance or Rejection').item.json.output.customer_name }}, your loan application has been forwarded for human approval or manual review process. The Relationship Manager is also marked in CC",
+        "options": {
+          "ccList": "tanvigrover45@gmail.com"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        192
+      ],
+      "id": "cc8b51fb-48be-4856-abe7-d1faa1d6c6f5",
+      "name": "For Manual Review Email",
+      "webhookId": "abf9d6d8-8c98-48d3-a2ce-5105afbe267b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "Adx6OO9fNlb6OXXv",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Decision making Agent- Acceptance or Rejection",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision making Agent- Acceptance or Rejection": {
+      "main": [
+        [
+          {
+            "node": "If Accepted= True",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Decision making Agent- Acceptance or Rejection",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Rejected = True": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "For Manual Review Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Decision making Agent- Acceptance or Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Accepted= True": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If Rejected = True",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "e1eab455-0671-4660-b1e3-9de2f1fed5df",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8974cfbc65d3074e359f3d28f5ec8931620e408993ae522f9adf104829a59bbe"
+  },
+  "nodeGroups": [],
+  "id": "JJ1ISLVBovc3guxS",
+  "tags": []
+}
